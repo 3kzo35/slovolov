@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Словолов: Джунгли</title>
+    <style>
+        :root {
+            /* Палитра Джунглей */
+            --primary: #2e7d32;   
+            --primary-light: #4caf50;
+            --accent: #ffb300;    
+            --wood: #5d4037;      
+            --wood-light: #8d6e63;
+            --bg: #1b5e20;        
+            --surface: #e8f5e9;   
+            --text: #1b5e20;
+            
+            /* Цвета для проверки слов */
+            --c-correct: #43a047; /* Зеленый */
+            --c-present: #fdd835; /* Желтый */
+            --c-absent: #78909c;  /* Серый */
+        }
+
+        body {
+            font-family: 'Verdana', sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            height: 100vh;
+            user-select: none;
+            overflow: hidden;
+            background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 10px, transparent 10px, transparent 20px);
+        }
+
+        #app {
+            background-color: var(--surface);
+            width: 100%;
+            max-width: 500px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            overflow: hidden;
+        }
+
+        /* --- UI Elements --- */
+        button {
+            font-family: inherit;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        button:active { transform: scale(0.95); }
+
+        /* --- Start Screen --- */
+        #start-screen {
+            background: linear-gradient(180deg, var(--bg) 0%, var(--primary) 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: white;
+            z-index: 100;
+        }
+
+        .game-title {
+            font-size: 42px;
+            font-weight: 900;
+            text-align: center;
+            margin-bottom: 50px;
+            text-shadow: 3px 3px 0px var(--wood), 0 0 15px rgba(0,255,0,0.5);
+            line-height: 1.2;
+        }
+
+        .main-menu-btn {
+            width: 70%;
+            padding: 20px;
+            margin: 10px;
+            font-size: 22px;
+            font-weight: bold;
+            color: white;
+            border-radius: 15px;
+            border-bottom: 5px solid rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-start {
+            background-color: var(--accent);
+            color: var(--wood);
+            border-color: #b78c06;
+        }
+
+        .btn-shop {
+            background-color: var(--primary-light);
+            border-color: #388e3c;
+        }
+
+        /* --- Header --- */
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            border-bottom: 3px solid var(--wood);
+            z-index: 10;
+        }
+
+        .currency-box {
+            background: rgba(0,0,0,0.3);
+            padding: 5px 12px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* --- Navigation --- */
+        nav {
+            display: flex;
+            justify-content: space-around;
+            background: var(--wood);
+            padding: 0;
+            margin-top: auto;
+            border-top: 4px solid var(--wood-light);
+            z-index: 20;
+			}
+
+        nav button {
+            background: none;
+            border: none;
+            font-size: 14px;
+            font-weight: bold;
+            color: #d7ccc8;
+            padding: 15px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        nav button.active {
+            color: var(--accent);
+            background: rgba(0,0,0,0.2);
+        }
+
+        /* --- Screens --- */
+        .screen {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: none;
+            background-color: var(--surface);
+        }
+
+        .screen.active { display: block; }
+
+        /* --- Worlds Selection --- */
+        .world-card {
+            width: 100%;
+            height: 20vh;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--bg) 100%);
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 30px;
+            box-sizing: border-box;
+            color: white;
+            position: relative;
+            overflow: hidden;
+            border: 3px solid var(--wood);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .world-card::before {
+            content: "🌿";
+            position: absolute;
+            font-size: 150px;
+            right: -20px;
+            bottom: -40px;
+            opacity: 0.2;
+            transform: rotate(-20deg);
+        }
+
+        .world-info h2 { margin: 0; font-size: 28px; text-shadow: 2px 2px 0 var(--wood); }
+        .world-info p { margin: 5px 0 0 0; opacity: 0.9; }
+
+        /* --- Levels Grid --- */
+        .levels-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            padding-bottom: 20px;
+        }
+
+        .level-btn {
+            aspect-ratio: 1;
+            background: white;
+            border: 2px solid var(--primary-light);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--text);
+            box-shadow: 0 3px 0 #a5d6a7;
+        }
+
+        .level-btn.locked {
+            background: #cfd8dc;
+            border-color: #90a4ae;
+            color: #90a4ae;
+            box-shadow: 0 3px 0 #b0bec5;
+        }
+
+        .level-btn.completed {
+            background: var(--primary);
+            color: white;
+            border-color: var(--bg);
+            box-shadow: 0 3px 0 var(--bg);
+        }
+
+        /* --- Shop --- */
+        .shop-item {
+            background: white;
+            border: 2px solid var(--wood-light);
+            padding: 15px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .buy-btn {
+            background: var(--accent);
+            color: var(--wood);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            box-shadow: 0 3px 0 #b78c06;
+        }
+
+        /* --- Game Screen --- */
+        #game-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            background: var(--surface);
+        }
+
+        .game-header-bar {
+            width: 100%;
+            padding: 10px;
+            background: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #ccc;
+            box-sizing: border-box;
+            flex-shrink: 0;
+            z-index: 15;
+        }
+
+        .clue-container {
+            width: 90%;
+            margin: 10px auto;
+            background: #fff8e1;
+			border: 2px dashed var(--accent);
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+            color: var(--wood);
+            font-size: 15px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        /* GAME AREA - MODIFIED */
+        .game-area {
+            flex: 1;
+            width: 100%;
+            overflow-y: auto; /* Скроллится только эта часть */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-bottom: 10px;
+            position: relative; /* Для sticky позиционирования */
+        }
+
+        /* Поле ввода ЗАКРЕПЛЕНО */
+        .current-row {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 0;
+            background: var(--surface); /* Чтобы перекрывать историю */
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            width: 100%;
+            border-bottom: 2px solid rgba(0,0,0,0.05);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .letter-slot {
+            width: 45px;
+            height: 55px;
+            background: white;
+            border: 2px solid var(--wood);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 26px;
+            font-weight: bold;
+            color: var(--wood);
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .letter-slot.filled {
+            border-color: var(--wood);
+            background: #fff;
+        }
+
+        /* History Container - MODIFIED */
+        #history-container {
+            display: flex;
+            flex-direction: column; /* Новые попытки снизу */
+            margin-top: 10px;
+            width: 100%;
+            align-items: center;
+        }
+
+        .history-row {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 6px;
+            opacity: 0.9;
+        }
+
+        .history-slot {
+            width: 35px;
+            height: 40px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+
+        /* Logic Colors */
+        .slot-green { background-color: var(--c-correct); border-color: var(--c-correct); }
+        .slot-yellow { background-color: var(--c-present); color: var(--wood); border-color: #fbc02d; }
+        .slot-grey { background-color: var(--c-absent); border-color: var(--c-absent); }
+
+        /* Keyboard */
+        .keyboard {
+            width: 100%;
+            background: var(--wood);
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: auto;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+
+        .kb-row {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .key {
+            background: #fff;
+            color: var(--wood);
+            border-radius: 6px;
+            padding: 12px 0;
+            flex-grow: 1;
+            font-size: 18px;
+            font-weight: bold;
+            box-shadow: 0 3px 0 #8d6e63;
+        }
+
+        .key:active { transform: translateY(3px); box-shadow: none; }
+        
+        .hint-btn {
+            background: var(--accent);
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 20px;
+            box-shadow: 0 3px 0 #b78c06;
+        }
+
+        /* Helper */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    
+    <div id="start-screen">
+        <div class="game-title">
+            СЛОВОЛОВ:<br>🌴 ДЖУНГЛИ 🦁
+        </div>
+		<button class="main-menu-btn btn-start" onclick="goToWorlds()">
+            <span>▶</span> ИГРАТЬ
+        </button>
+        <button class="main-menu-btn btn-shop" onclick="goToShopDirect()">
+            <span>🛒</span> МАГАЗИН
+        </button>
+    </div>
+
+    <header id="main-header" class="hidden">
+        <span id="header-title">Джунгли</span>
+        <div class="currency-box">
+            <span>💎</span>
+            <span id="coin-display">0</span>
+        </div>
+    </header>
+
+    <div id="worlds-screen" class="screen">
+        <h3 style="color: var(--wood); margin-top: 0;">Выберите зону:</h3>
+        
+        <div class="world-card" onclick="openJungleLevels()">
+            <div class="world-info">
+                <h2>ДЖУНГЛИ</h2>
+                <p>100 Уровней</p>
+                <small style="color: #a5d6a7">Слова о природе</small>
+            </div>
+            <div style="font-size: 40px;">🐍</div>
+        </div>
+
+        <div class="world-card" style="margin-top: 15px; background: #b0bec5; border-color: #78909c; cursor: default;">
+            <div class="world-info">
+                <h2>ПУСТЫНЯ</h2>
+                <p>Скоро...</p>
+            </div>
+            <div style="font-size: 40px;">🔒</div>
+        </div>
+    </div>
+
+    <div id="levels-screen" class="screen">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <h2 style="margin:0; color:var(--wood);">Уровни</h2>
+            <button onclick="switchTab('worlds')" style="color:var(--primary); font-weight:bold; background:none;">⬅ Назад</button>
+        </div>
+        <div class="levels-grid" id="levels-container">
+            </div>
+    </div>
+
+    <div id="shop-screen" class="screen">
+        <h2 style="color: var(--wood);">Торговая Лавка</h2>
+        <div class="shop-item">
+            <div>
+                <h3>💡 Буква</h3>
+                <p style="color: #666; font-size: 14px;">Открыть одну букву</p>
+            </div>
+            <button class="buy-btn" onclick="buyHint()">50 💎</button>
+        </div>
+        
+        <div class="shop-item" style="background: var(--surface); border:none;">
+            <div>
+                <h3>У вас есть:</h3>
+                <h1 id="hints-inventory" style="margin: 0; color: var(--primary);">0 💡</h1>
+            </div>
+        </div>
+        
+        <div style="margin-top: 20px; padding: 15px; background: #fff3e0; border-radius: 10px; color: var(--wood-light);">
+            <small>Монеты можно получить, проходя уровни в Джунглях.</small>
+        </div>
+    </div>
+
+    <div id="game-screen">
+        <div class="game-header-bar">
+            <button onclick="exitLevel()" style="background:none; color: var(--wood); font-weight:bold;">🚪 Выход</button>
+            <div style="color: var(--wood);">Слово: <span id="current-word-num">1</span> / 10</div>
+            <div style="position:relative">
+                <button class="hint-btn" onclick="useHint()">💡</button>
+                <span id="game-hint-count" style="position:absolute; top:-5px; right:-5px; background:red; color:white; font-size:10px; padding:2px 5px; border-radius:10px;">0</span>
+            </div>
+        </div>
+
+        <div class="clue-container" id="clue-display">
+            Загрузка загадки...
+        </div>
+
+        <div class="game-area">
+            <div class="current-row" id="word-container"></div>
+            <div id="history-container"></div>
+        </div>
+
+        <div class="keyboard" id="keyboard"></div>
+    </div>
+
+    <nav id="main-nav" class="hidden">
+        <button onclick="switchTab('worlds')" id="nav-world">
+            <span>🗺️</span>
+            <span>Карта</span>
+        </button>
+        <button onclick="switchTab('shop')" id="nav-shop">
+            <span>🛒</span>
+            <span>Лавка</span>
+        </button>
+        <button onclick="goToMenu()">
+            <span>🏠</span>
+            <span>Меню</span>
+        </button>
+    </nav>
+</div>
+
+<script>
+    // --- ГЕНЕРАЦИЯ БАЗЫ СЛОВ (1000 СЛОВ) ---
+	// Для экономии места мы генерируем уровни из списков разной сложности.
+    
+    const EASY_WORDS = [
+        {w:"ЛЕВ",c:"Царь зверей"},{w:"ЖУК",c:"Насекомое с жесткими крыльями"},{w:"МОХ",c:"Зеленый ковер на камнях"},{w:"ОСА",c:"Полосатая и жалит"},{w:"ИЛ",c:"Грязь на дне реки"},{w:"УЖ",c:"Змея с желтыми ушками"},{w:"ЯК",c:"Бык с шерстью"},{w:"ЛУГ",c:"Поляна с травой"},{w:"ЛЕС",c:"Много деревьев"},{w:"РОГ",c:"На голове у оленя"},{w:"ДУБ",c:"Могучее дерево"},{w:"ИВА",c:"Плакучее дерево"},{w:"МАК",c:"Красный цветок"},{w:"СОМ",c:"Усатая рыба"},{w:"КОТ",c:"Домашний хищник"},{w:"КИТ",c:"Гигант моря"},{w:"РАК",c:"Речной с клешнями"},{w:"БОР",c:"Сосновый лес"},{w:"ЕЖ",c:"Колючий клубок"},{w:"ТИС",c:"Хвойное дерево"},
+        {w:"ГРИБ",c:"Растет под деревом"},{w:"КУСТ",c:"Меньше дерева"},{w:"ВОЛК",c:"Санитар леса"},{w:"ЛИСА",c:"Рыжая плутовка"},{w:"СОВА",c:"Ухает ночью"},{w:"ТИГР",c:"Полосатая кошка"},{w:"СЛОН",c:"С хоботом"},{w:"ЗМЕЯ",c:"Ползает без ног"},{w:"РЫБА",c:"Живет в воде"},{w:"ЖАБА",c:"Болотная квакушка"},{w:"ОРЕЛ",c:"Гордая птица"},{w:"ГРОМ",c:"Звук грозы"},{w:"ГРАД",c:"Лед с неба"},{w:"СНЕГ",c:"Белые хлопья"},{w:"РЕКА",c:"Течет к морю"},{w:"ПРУД",c:"Маленькое озеро"},{w:"КЕДР",c:"Сибирское дерево"},{w:"КЛЕН",c:"Дерево с резными листьями"},{w:"АИСТ",c:"Приносит детей"},{w:"УТКА",c:"Крякает"},
+        {w:"ГУСЬ",c:"Шипит и щиплет"},{w:"ПАУК",c:"Плетет сеть"},{w:"МУХА",c:"Назойливое насекомое"},{w:"БЛОХ",c:"Прыгающий паразит"},{w:"КЛОП",c:"Пахнущее насекомое"},{w:"КРАБ",c:"Морской рак"},{w:"ОМАР",c:"Крупный рак"},{w:"СКАТ",c:"Плоская рыба"},{w:"ЩУКА",c:"Хищная рыба"},{w:"КАРП",c:"Зеркальная рыба"},{w:"ЛИНЬ",c:"Скользкая рыба"},{w:"ЯЗЬ",c:"Рыба семейства карповых"},{w:"ХОМЯК",c:"Щекастый грызун"},{w:"КРОТ",c:"Слепой копатель"},{w:"МЫШЬ",c:"Любит сыр"},{w:"РЫСЬ",c:"Кошка с кисточками"},{w:"ЛАНЬ",c:"Быстрая олениха"},{w:"ЛОСЬ",c:"Лесной великан"},{w:"ЗУБР",c:"Мощный бык"},{w:"ЕНОТ",c:"Полоскун"},
+        {w:"БОБР",c:"Строит плотины"},{w:"НОРКА",c:"Ценный мех"},{w:"ВЫДРА",c:"Речной пловец"},{w:"НЕРПА",c:"Байкальский тюлень"},{w:"КОЗА",c:"С рогами и бородой"},{w:"ОВЦА",c:"Дает шерсть"},{w:"ПОНИ",c:"Маленькая лошадка"},{w:"ИШАК",c:"Упрямое животное"},{w:"МУЛ",c:"Помесь осла и кобылы"},{w:"ПУМА",c:"Горный лев"},{w:"БАРС",c:"Снежный леопард"},{w:"ГРИФ",c:"Птица-падальщик"},{w:"СОВА",c:"Мудрая птица"},{w:"СЫЧ",c:"Мелкая сова"},{w:"ГРАЧ",c:"Вестник весны"},{w:"ЧАЙКА",c:"Морская птица"},{w:"КЕА",c:"Попугай из Н.Зеландии"},{w:"ЭМУ",c:"Австралийский страус"},{w:"КИВИ",c:"Птица без крыльев"},{w:"РЕА",c:"Страус нанду"},
+        {w:"ТОК",c:"Брачный танец птиц"},{w:"РОЙ",c:"Семья пчел"},{w:"СТАЯ",c:"Группа волков"},{w:"СЛЕД",c:"Отпечаток лапы"},{w:"НОРА",c:"Дом лисы"},{w:"ЛОГ",c:"Берлога медведя"},{w:"ДУПЛО",c:"Дом белки"},{w:"ГНЕЗДО",c:"Дом птицы"},{w:"ЯЙЦО",c:"Начало птицы"},{w:"ПУХ",c:"Мягкое перо"},{w:"ПЕРО",c:"Одежда птицы"},{w:"КЛЮВ",c:"Рот птицы"},{w:"ЛАПА",c:"Нога зверя"},{w:"ХВОСТ",c:"Сзади у зверя"},{w:"УСЫ",c:"Чувствительные волоски"},{w:"ШИП",c:"Колючка розы"},{w:"ЛИСТ",c:"Зеленый на ветке"},{w:"ПЛОД",c:"Результат цветения"},{w:"СЕМЯ",c:"Зернышко"},{w:"КОРА",c:"Кожа дерева"}
+    ];
+
+    const MEDIUM_WORDS = [
+        {w:"ЛИАНА",c:"Веревка джунглей"},{w:"БАНАН",c:"Фрукт обезьян"},{w:"ЗЕБРА",c:"Полосатая лошадь"},{w:"МАНГО",c:"Сочный фрукт"},{w:"ВЕТКА",c:"Часть дерева"},{w:"ДОЖДЬ",c:"Вода с неба"},{w:"СКАЛА",c:"Каменная гора"},{w:"ОАЗИС",c:"Вода в пустыне"},{w:"ПЕСОК",c:"Мелкий камень"},{w:"ТРАВА",c:"Зелень земли"},{w:"МАКАКА",c:"Обезьянка"},{w:"ПАЛЬМА",c:"Южное дерево"},{w:"БАМБУК",c:"Еда панды"},{w:"КОМАР",c:"Пьет кровь"},{w:"БОЛОТО",c:"Топкое место"},{w:"ЯГУАР",c:"Пятнистый кот"},{w:"ТУМАН",c:"Облако на земле"},{w:"ЦВЕТОК",c:"Красивое растение"},{w:"КОРЕНЬ",c:"Под землей"},{w:"ЗАЯЦ",c:"Длинноухий"},
+		{w:"ЖИРАФ",c:"Длинная шея"},{w:"БЕГЕМОТ",c:"Толстый в реке"},{w:"ПИТОН",c:"Крупная змея"},{w:"КОБРА",c:"Змея с капюшоном"},{w:"ВАРАН",c:"Гигантская ящерица"},{w:"ЛЕМУР",c:"Глазастый зверек"},{w:"ОЛЕНЬ",c:"Рогатый красавец"},{w:"КАБАН",c:"Дикая свинья"},{w:"БЕЛКА",c:"Любит орехи"},{w:"ЕХИДНА",c:"Колючая и носатая"},{w:"КОАЛА",c:"Спит на эвкалипте"},{w:"ПАНДА",c:"Бабуковый медведь"},{w:"ВЕРБЛЮД",c:"Корабль пустыни"},{w:"СТРАУС",c:"Птица-бегун"},{w:"ПИНГВИН",c:"Птица во фраке"},{w:"ТЮЛЕНЬ",c:"Ластоногий"},{w:"МОРЖ",c:"С клыками"},{w:"ДЕЛЬФИН",c:"Умный в море"},{w:"АКУЛА",c:"Гроза морей"},{w:"МЕДУЗА",c:"Желе в море"},
+        {w:"КОРАЛЛ",c:"Морской риф"},{w:"ГУБКА",c:"Морское животное"},{w:"ЗВЕЗДА",c:"Морская пятилучевая"},{w:"КРАЧКА",c:"Морская ласточка"},{w:"ЦАПЛЯ",c:"Стоит на одной ноге"},{w:"ЛЕБЕДЬ",c:"Гордая белая птица"},{w:"УТКА",c:"Водоплавающая"},{w:"СОКОЛ",c:"Охотничья птица"},{w:"ЯСТРЕБ",c:"Пернатый хищник"},{w:"ФИЛИН",c:"Крупная сова"},{w:"ДЯТЕЛ",c:"Врач леса"},{w:"СИНИЦА",c:"Желтогрудая"},{w:"ВОРОНА",c:"Каркает"},{w:"СОРОКА",c:"Белобока"},{w:"КРЫСА",c:"Умный грызун"},{w:"СУРОК",c:"Спит зимой"},{w:"СУСЛИК",c:"Стоит столбиком"},{w:"ХОРЕК",c:"Юркий хищник"},{w:"ЛАСКА",c:"Самый мелкий хищник"},{w:"СОБОЛЬ",c:"Царский мех"},
+        {w:"КУНИЦА",c:"Ловкая на дереве"},{w:"ШАКАЛ",c:"Воет в степи"},{w:"ГИЕНА",c:"Смеется"},{w:"ГЕПАРД",c:"Самый быстрый"},{w:"БИЗОН",c:"Американский бык"},{w:"САЙГАК",c:"Степная антилопа"},{w:"ГАЗЕЛЬ",c:"Стройная антилопа"},{w:"ТАПИР",c:"С хоботком"},{w:"ОКАПИ",c:"Лесной жираф"},{w:"ЛЕНИВЕЦ",c:"Медленный на ветке"},{w:"МУРЕНА",c:"Змея-рыба"},{w:"ТУНЕЦ",c:"Быстрая рыба"},{w:"ЛОСОСЬ",c:"Красная рыба"},{w:"ТРЕСКА",c:"Северная рыба"},{w:"СЕЛЬДЬ",c:"Стайная рыба"},{w:"ОКУНЬ",c:"Полосатый хищник"},{w:"КАРАСЬ",c:"Живучий"},{w:"САЗАН",c:"Дикий карп"},{w:"НАЛИМ",c:"Пресноводная треска"},{w:"СУДАК",c:"Клыкастая рыба"},
+        {w:"ОСИНА",c:"Дрожащее дерево"},{w:"БЕРЕЗА",c:"Белоствольная"},{w:"СОСНА",c:"Корабельное дерево"},{w:"ЕЛЬ",c:"Новогоднее дерево"},{w:"ПИХТА",c:"Мягкая хвоя"},{w:"ОЛЬХА",c:"Растет у воды"},{w:"ЯСЕНЬ",c:"Древесина для бит"},{w:"БУК",c:"Твердое дерево"},{w:"ГРАБ",c:"Родственник березы"},{w:"ВЯЗ",c:"Ильм"},{w:"ЛИПА",c:"Медонос"},{w:"ТОПОЛЬ",c:"Пух летом"},{w:"РЯБИНА",c:"Красные гроздья"},{w:"ЧЕРЕМУХА",c:"Белые цветы"},{w:"СИРЕНЬ",c:"Куст с гроздьями"},{w:"РОЗА",c:"Королева цветов"},{w:"ПИОН",c:"Пышный цветок"},{w:"АСТРА",c:"Осенний цветок"},{w:"ЛИЛИЯ",c:"Королевский цветок"},{w:"ТЮЛЬПАН",c:"Цветок Голландии"}
+    ];
+
+    const HARD_WORDS = [
+        {w:"ПОПУГАЙ",c:"Говорящая птица"},{w:"ПАНТЕРА",c:"Черный леопард"},{w:"ЛЯГУШКА",c:"Зеленая квакушка"},{w:"ТЕРМИТ",c:"Ест древесину"},{w:"БАБОЧКА",c:"Летающий цветок"},{w:"ВОДОПАД",c:"Падающая вода"},{w:"ПЕЩЕРА",c:"Дыра в горе"},{w:"ОСТРОВ",c:"Суша в воде"},{w:"ХИЩНИК",c:"Ест мясо"},{w:"ДОБЫЧА",c:"Жертва охоты"},{w:"КРОКОДИЛ",c:"Зубастое бревно"},{w:"АНАНАС",c:"Фрукт с хохолком"},{w:"ЧЕРЕПАХА",c:"В панцире"},{w:"ПИРАНЬЯ",c:"Зубастая рыбка"},{w:"МУРАВЕЙ",c:"Силач"},{w:"ОРХИДЕЯ",c:"Цветок джунглей"},{w:"ТРЯСИНА",c:"Засасывает"},{w:"САВАННА",c:"Степь Африки"},{w:"АМАЗОНКА",c:"Великая река"},{w:"ПАУТИНА",c:"Сеть ловца"},
+        {w:"АЛЛИГАТОР",c:"Родня крокодила"},{w:"ХАМЕЛЕОН",c:"Меняет цвет"},{w:"ТРОПИКИ",c:"Жаркий пояс"},{w:"МОСКИТ",c:"Мелкий гнус"},{w:"ГОРИЛЛА",c:"Кинг Конг"},{w:"ФЛАМИНГО",c:"Розовый цвет"},{w:"НОСОРОГ",c:"Рог на носу"},{w:"ЭВКАЛИПТ",c:"Пахучее дерево"},{w:"МАНГРЫ",c:"Деревья в воде"},{w:"ПАПОРОТНИК",c:"Древняя трава"},{w:"КАКАДУ",c:"С хохолком"},{w:"КОЛИБРИ",c:"Птичка-муха"},{w:"МУССОН",c:"Сезон дождей"},{w:"ДЖУНГЛИ",c:"Густой лес"},{w:"МАЧЕТЕ",c:"Нож для лиан"},{w:"БАНИЯН",c:"Дерево-роща"},{w:"ШИМПАНЗЕ",c:"Умная обезьяна"},{w:"ОРАНГУТАН",c:"Лесной человек"},{w:"КАПИБАРА",c:"Гигантский грызун"},{w:"БРОНЕНОСЕЦ",c:"В латах"},
+		{w:"МУРАВЬЕД",c:"Длинный нос"},{w:"ДИКОБРАЗ",c:"В иглах"},{w:"СКОРПИОН",c:"Жало в хвосте"},{w:"ТАРАНТУЛ",c:"Мохнатый паук"},{w:"БОГОМОЛ",c:"Насекомое-монах"},{w:"СТРЕКОЗА",c:"Вертолет"},{w:"КУЗНЕЧИК",c:"Скрипач"},{w:"СВЕТЛЯЧОК",c:"Фонарик"},{w:"БОЖЬЯКОРОВКА",c:"В горошек"},{w:"ГУСЕНИЦА",c:"Станет бабочкой"},{w:"ШЕРШЕНЬ",c:"Огромная оса"},{w:"ШМЕЛЬ",c:"Мохнатый летун"},{w:"ПЧЕЛА",c:"Дает мед"},{w:"УЛИТКА",c:"Носит дом"},{w:"СЛИЗЕНЬ",c:"Улитка без дома"},{w:"ЧЕРВЯК",c:"Рыхлит землю"},{w:"ПИЯВКА",c:"Лечебный вампир"},{w:"АКТИНИЯ",c:"Морской цветок"},{w:"ОСЬМИНОГ",c:"8 ног"},{w:"КАЛЬМАР",c:"Спрут"},
+        {w:"КРЕВЕТКА",c:"Мелкий рачок"},{w:"ЛАНГУСТ",c:"Рак без клешней"},{w:"УСТРИЦА",c:"В раковине"},{w:"ЖЕМЧУГ",c:"Драгоценность моря"},{w:"РАКУШКА",c:"Домик моллюска"},{w:"ВОДОРОСЛИ",c:"Трава моря"},{w:"ЛАМИНАРИЯ",c:"Морская капуста"},{w:"ПЛАНКТОН",c:"Еда кита"},{w:"АЙСБЕРГ",c:"Ледяная гора"},{w:"ВУЛКАН",c:"Огнедышащая гора"},{w:"КРАТЕР",c:"Чаша вулкана"},{w:"ЛАВА",c:"Жидкий камень"},{w:"ПЕПЕЛ",c:"После огня"},{w:"ГЕЙЗЕР",c:"Фонтан кипятка"},{w:"КАНЬОН",c:"Глубокое ущелье"},{w:"УЩЕЛЬЕ",c:"Узкая долина"},{w:"ДОЛИНА",c:"Между гор"},{w:"ХОЛМ",c:"Маленькая гора"},{w:"РАВНИНА",c:"Ровное место"},{w:"СТЕПЬ",c:"Море травы"},
+        {w:"ПУСТЫНЯ",c:"Море песка"},{w:"БАРХАН",c:"Песчаный холм"},{w:"ДЮНА",c:"Песчаная гора"},{w:"САМУМ",c:"Песчаная буря"},{w:"МИРАЖ",c:"Обман зрения"},{w:"КАКТУС",c:"Колючее растение"},{w:"КОЛЮЧКА",c:"Защита растения"},{w:"АГАВА",c:"Пустынное растение"},{w:"АЛОЭ",c:"Лечебный цветок"},{w:"ФИКУС",c:"Домашнее дерево"},{w:"ДРАЦЕНА",c:"Пальма в доме"},{w:"МОНСТЕРА",c:"Дырчатый лист"},{w:"БЕГОНИЯ",c:"Красивый лист"},{w:"ФИАЛКА",c:"Нежный цветок"},{w:"ГЕРАНЬ",c:"На окне"},{w:"АЗАЛИЯ",c:"Пышный куст"},{w:"ЖАСМИН",c:"Пахучий куст"},{w:"МАГНОЛИЯ",c:"Крупные цветы"},{w:"ЛОТОС",c:"Священный цветок"},{w:"КУВШИНКА",c:"Водяная лилия"}
+    ];
+
+    // Формируем 100 уровней по 10 слов
+    let GAME_DATA = [];
+    
+    function generateGameData() {
+        const createLevel = (sourceArray) => {
+            // Берем 10 случайных уникальных слов из источника
+            let shuffled = [...sourceArray].sort(() => 0.5 - Math.random());
+            // Если слов не хватает, дублируем с перемешиванием
+            while (shuffled.length < 10) {
+                shuffled = shuffled.concat([...sourceArray].sort(() => 0.5 - Math.random()));
+            }
+            return shuffled.slice(0, 10);
+        };
+
+        // Уровни 1-30: Легкие
+        for (let i = 0; i < 30; i++) {
+            GAME_DATA = GAME_DATA.concat(createLevel(EASY_WORDS));
+        }
+        // Уровни 31-70: Средние
+        for (let i = 0; i < 40; i++) {
+            GAME_DATA = GAME_DATA.concat(createLevel(MEDIUM_WORDS));
+        }
+        // Уровни 71-100: Сложные
+        for (let i = 0; i < 30; i++) {
+            GAME_DATA = GAME_DATA.concat(createLevel(HARD_WORDS));
+        }
+    }
+
+    generateGameData();
+
+    const LEVELS_COUNT = 100;
+    const WORDS_PER_LEVEL = 10;
+    const REWARD_PER_LEVEL = 50;
+    const HINT_COST = 50;
+
+    let gameState = {
+        coins: 100,
+        hints: 3,
+        levelsUnlocked: 1
+    };
+
+    let currentSession = {
+        levelIndex: 0,
+        wordsDataQueue: [],
+        currentWordIndex: 0,
+        currentWordObj: null,
+        inputBuffer: ""
+    };
+
+    function init() {
+        loadGame();
+        renderLevelsGrid();
+        generateKeyboard();
+    }
+
+    function loadGame() {
+        const saved = localStorage.getItem('jungleGame_v4_fixed'); // New version key
+        if (saved) {
+            gameState = JSON.parse(saved);
+        }
+    }
+
+    function saveGame() {
+        localStorage.setItem('jungleGame_v4_fixed', JSON.stringify(gameState));
+        updateHeader();
+    }
+
+    // --- НАВИГАЦИЯ ---
+    function goToMenu() {
+        hideAllScreens();
+        document.getElementById('start-screen').style.display = 'flex';
+        document.getElementById('main-header').classList.add('hidden');
+        document.getElementById('main-nav').classList.add('hidden');
+    }
+
+    function goToWorlds() {
+        hideAllScreens();
+		document.getElementById('worlds-screen').classList.add('active');
+        showInGameUI();
+        switchTab('worlds');
+    }
+
+    function goToShopDirect() {
+        hideAllScreens();
+        document.getElementById('shop-screen').classList.add('active');
+        showInGameUI();
+        switchTab('shop');
+    }
+
+    function openJungleLevels() {
+        document.getElementById('worlds-screen').classList.remove('active');
+        document.getElementById('levels-screen').classList.add('active');
+        document.getElementById('header-title').innerText = "Уровни Джунглей";
+        updateHeader();
+    }
+
+    function showInGameUI() {
+        document.getElementById('main-header').classList.remove('hidden');
+        document.getElementById('main-nav').classList.remove('hidden');
+        updateHeader();
+    }
+
+    function switchTab(tab) {
+        document.getElementById('worlds-screen').classList.remove('active');
+        document.getElementById('levels-screen').classList.remove('active');
+        document.getElementById('shop-screen').classList.remove('active');
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+
+        if (tab === 'worlds') {
+            document.getElementById('worlds-screen').classList.add('active');
+            document.getElementById('header-title').innerText = "Карта Мира";
+            document.getElementById('nav-world').classList.add('active');
+        } else if (tab === 'shop') {
+            document.getElementById('shop-screen').classList.add('active');
+            document.getElementById('header-title').innerText = "Магазин";
+            document.getElementById('nav-shop').classList.add('active');
+        }
+    }
+
+    function hideAllScreens() {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'none';
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    }
+
+    function updateHeader() {
+        document.getElementById('coin-display').innerText = gameState.coins;
+        document.getElementById('hints-inventory').innerText = gameState.hints + " 💡";
+        document.getElementById('game-hint-count').innerText = gameState.hints;
+        
+        const btns = document.querySelectorAll('.level-btn');
+        btns.forEach((btn, idx) => {
+            const lvl = idx + 1;
+            btn.className = 'level-btn';
+            if (lvl < gameState.levelsUnlocked) {
+                btn.classList.add('completed');
+                btn.innerHTML = "🌿";
+                btn.onclick = null;
+            } else if (lvl === gameState.levelsUnlocked) {
+                btn.innerText = lvl;
+                btn.onclick = () => startLevel(lvl);
+            } else {
+                btn.classList.add('locked');
+                btn.innerHTML = '<span style="font-size:12px">🔒</span>';
+                btn.onclick = null;
+            }
+        });
+    }
+
+    function renderLevelsGrid() {
+        const container = document.getElementById('levels-container');
+        container.innerHTML = '';
+        for (let i = 1; i <= LEVELS_COUNT; i++) {
+            const btn = document.createElement('div');
+            btn.className = 'level-btn locked';
+            btn.innerText = i;
+            container.appendChild(btn);
+        }
+    }
+
+    // --- ИГРОВОЙ ПРОЦЕСС ---
+
+    function startLevel(lvlNum) {
+        currentSession.levelIndex = lvlNum;
+        currentSession.currentWordIndex = 0;
+        
+        // Получаем слова из сгенерированной базы
+        let startIndex = (lvlNum - 1) * WORDS_PER_LEVEL;
+        // Защита от выхода за пределы (если вдруг 1000 мало)
+        if (startIndex >= GAME_DATA.length) startIndex = 0;
+        
+        currentSession.wordsDataQueue = GAME_DATA.slice(startIndex, startIndex + WORDS_PER_LEVEL);
+
+        hideAllScreens();
+        document.getElementById('main-header').classList.add('hidden');
+        document.getElementById('main-nav').classList.add('hidden');
+        document.getElementById('game-screen').style.display = 'flex';
+		loadNextWord();
+    }
+
+    function loadNextWord() {
+        if (currentSession.currentWordIndex >= WORDS_PER_LEVEL) {
+            finishLevel();
+            return;
+        }
+        
+        currentSession.currentWordObj = currentSession.wordsDataQueue[currentSession.currentWordIndex];
+        currentSession.inputBuffer = "";
+        
+        // Очистка истории для нового слова
+        document.getElementById('history-container').innerHTML = "";
+
+        document.getElementById('current-word-num').innerText = (currentSession.currentWordIndex + 1);
+        document.getElementById('clue-display').innerText = currentSession.currentWordObj.c;
+
+        renderInputRow();
+    }
+
+    function renderInputRow() {
+        const container = document.getElementById('word-container');
+        container.innerHTML = '';
+        const wordLen = currentSession.currentWordObj.w.length;
+        
+        for (let i = 0; i < wordLen; i++) {
+            const slot = document.createElement('div');
+            slot.className = 'letter-slot';
+            if (currentSession.inputBuffer[i]) {
+                slot.innerText = currentSession.inputBuffer[i];
+                slot.classList.add('filled');
+            }
+            container.appendChild(slot);
+        }
+    }
+
+    function handleInput(char) {
+        const word = currentSession.currentWordObj.w;
+        if (currentSession.inputBuffer.length < word.length) {
+            currentSession.inputBuffer += char;
+            renderInputRow();
+            
+            // Если введено полное слово, проверяем его
+            if (currentSession.inputBuffer.length === word.length) {
+                checkAttempt();
+            }
+        }
+    }
+
+    function handleBackspace() {
+        if (currentSession.inputBuffer.length > 0) {
+            currentSession.inputBuffer = currentSession.inputBuffer.slice(0, -1);
+            renderInputRow();
+        }
+    }
+
+    // --- ЛОГИКА ПРОВЕРКИ СЛОВА ---
+    function checkAttempt() {
+        const targetWord = currentSession.currentWordObj.w;
+        const guess = currentSession.inputBuffer;
+        
+        let resultColors = new Array(guess.length).fill('slot-grey');
+        let targetLettersCount = {};
+        
+        for (let char of targetWord) {
+            targetLettersCount[char] = (targetLettersCount[char] || 0) + 1;
+        }
+
+        // Точные совпадения (ЗЕЛЕНЫЕ)
+        for (let i = 0; i < guess.length; i++) {
+            if (guess[i] === targetWord[i]) {
+                resultColors[i] = 'slot-green';
+                targetLettersCount[guess[i]]--;
+            }
+        }
+
+        // Не на своем месте (ЖЕЛТЫЕ)
+        for (let i = 0; i < guess.length; i++) {
+            if (resultColors[i] === 'slot-green') continue;
+
+            let char = guess[i];
+            if (targetLettersCount[char] && targetLettersCount[char] > 0) {
+                resultColors[i] = 'slot-yellow';
+                targetLettersCount[char]--;
+            }
+        }
+
+        // Добавляем попытку в историю
+        addHistoryRow(guess, resultColors);
+
+        // Проверка победы
+        if (guess === targetWord) {
+            setTimeout(() => {
+                currentSession.currentWordIndex++;
+                loadNextWord();
+            }, 500);
+        } else {
+            setTimeout(() => {
+                currentSession.inputBuffer = "";
+                renderInputRow();
+            }, 300);
+        }
+    }
+
+    function addHistoryRow(word, colors) {
+        const historyContainer = document.getElementById('history-container');
+        const row = document.createElement('div');
+        row.className = 'history-row';
+
+        for (let i = 0; i < word.length; i++) {
+            const slot = document.createElement('div');
+            slot.className = 'history-slot ' + colors[i];
+            slot.innerText = word[i];
+            row.appendChild(slot);
+        }
+
+        // ИЗМЕНЕНИЕ: Добавляем в конец списка (вниз)
+        historyContainer.appendChild(row);
+
+        // Авто-скролл вниз к новой попытке
+        const gameArea = document.querySelector('.game-area');
+		// Небольшая задержка, чтобы DOM обновился
+        setTimeout(() => {
+            gameArea.scrollTop = gameArea.scrollHeight;
+        }, 50);
+    }
+
+    function finishLevel() {
+        alert(`Джунгли покорены! Уровень ${currentSession.levelIndex} пройден!\nНаграда: ${REWARD_PER_LEVEL} 💎`);
+        gameState.coins += REWARD_PER_LEVEL;
+        if (currentSession.levelIndex >= gameState.levelsUnlocked) {
+            gameState.levelsUnlocked++;
+        }
+        saveGame();
+        exitLevel();
+    }
+
+    function exitLevel() {
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('main-header').classList.remove('hidden');
+        document.getElementById('main-nav').classList.remove('hidden');
+        openJungleLevels();
+    }
+
+    // --- ПОДСКАЗКИ ---
+    function buyHint() {
+        if (gameState.coins >= HINT_COST) {
+            gameState.coins -= HINT_COST;
+            gameState.hints++;
+            saveGame();
+            updateHeader();
+        } else {
+            alert("Не хватает алмазов! Проходи уровни.");
+        }
+    }
+
+    function useHint() {
+        if (gameState.hints > 0) {
+            const word = currentSession.currentWordObj.w;
+            const len = currentSession.inputBuffer.length;
+            if (len < word.length) {
+                gameState.hints--;
+                handleInput(word[len]); 
+                document.getElementById('game-hint-count').innerText = gameState.hints;
+                saveGame();
+            }
+        } else {
+            alert("Нет подсказок! Купите в Магазине.");
+        }
+    }
+
+    // --- КЛАВИАТУРА ---
+    function generateKeyboard() {
+        const layout = ["ЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬБЮ"];
+        const container = document.getElementById('keyboard');
+        
+        layout.forEach(row => {
+            const div = document.createElement('div');
+            div.className = 'kb-row';
+            row.split('').forEach(char => {
+                const btn = document.createElement('button');
+                btn.className = 'key';
+                btn.innerText = char;
+                btn.onclick = () => handleInput(char);
+                div.appendChild(btn);
+            });
+            container.appendChild(div);
+        });
+
+        const row = document.createElement('div');
+        row.className = 'kb-row';
+        const bks = document.createElement('button');
+        bks.className = 'key';
+        bks.style.background = '#e57373';
+        bks.style.color = 'white';
+        bks.style.flexGrow = 0;
+        bks.style.width = "40%";
+        bks.innerText = "⌫ СТЕРЕТЬ";
+        bks.onclick = handleBackspace;
+        row.appendChild(bks);
+        container.appendChild(row);
+    }
+
+    init();
+
+</script>
+</body>
+</html>
